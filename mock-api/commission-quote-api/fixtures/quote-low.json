@@ -1,1 +1,9 @@
-{ "quoteId": "Q-LOW-0001", "commissionRate": 0.01, "totalCommission": 2500 }
+{
+  "quoteId": "Q-LOW-0001",
+  "commissionRate": 0.01,
+  "totalCommission": 2500,
+  "fees": [
+    { "type": "ESTABLISHMENT", "amount": 120 },
+    { "type": "ADMIN", "amount": 30 }
+  ]
+}

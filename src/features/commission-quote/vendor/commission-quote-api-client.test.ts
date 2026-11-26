@@ -3,9 +3,14 @@ import { postCommissionQuote } from './commission-quote-api-client'
 
 const config = { baseUrl: 'https://vendor.test/api', apiKey: 'secret-key', timeoutMs: 5000 }
 const request = { loanAmount: 250000, loanTermInMonths: 360, riskBand: 'MEDIUM' as const }
-const quote = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750 }
+const fees = [
+  { type: 'ESTABLISHMENT', amount: 120 },
+  { type: 'ADMIN', amount: 30 },
+]
+const quote = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750, fees }
 
 let log: MockInstance<typeof console.error>
+let warn: MockInstance<typeof console.warn>
 
 /** Makes the vendor answer with this status and body (a string is sent as is). */
 function vendorReplies(status: number, body: unknown) {
@@ -28,6 +33,7 @@ function vendorFails(error: unknown) {
 
 beforeEach(() => {
   log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -61,9 +67,28 @@ describe('postCommissionQuote', () => {
     expect(init.headers).toMatchObject({ 'api-key': 'env-key' })
   })
 
-  it('returns the quote for a 201, without logging (S1)', async () => {
+  it('returns the quote with its fees for a 201, without logging (S1, S4)', async () => {
     vendorReplies(201, quote)
     expect(await postCommissionQuote(request, config)).toEqual(quote)
+    expect(log).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('returns a quote with no fees without logging (S6)', async () => {
+    vendorReplies(201, { ...quote, fees: [] })
+    expect(await postCommissionQuote(request, config)).toEqual({ ...quote, fees: [] })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['missing', { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750 }],
+    ['null', { ...quote, fees: null }],
+  ])('returns the quote with fees null when fees are %s, and warns (S9)', async (_label, body) => {
+    vendorReplies(201, body)
+    expect(await postCommissionQuote(request, config)).toEqual({ ...quote, fees: null })
+    expect(warn).toHaveBeenCalledWith(
+      '[commission-quote] Commission Quote API returned a quote without fees',
+    )
     expect(log).not.toHaveBeenCalled()
   })
 
@@ -92,13 +117,25 @@ describe('postCommissionQuote', () => {
       'a 201 that is not JSON (E10)',
       201,
       '<html>oops</html>',
-      'returned a 201 that is not a CommissionQuote',
+      'returned a 201 that is not a CommissionQuote (body: Invalid input: expected object, received undefined)',
     ],
     [
       'a 201 that is not a quote (E10)',
       201,
-      { quoteId: 'Q-1', commissionRate: '1.5%' },
-      'returned a 201 that is not a CommissionQuote',
+      { quoteId: 'Q-1', commissionRate: 0.01, totalCommission: '3750' },
+      'returned a 201 that is not a CommissionQuote (totalCommission: Invalid input: expected number, received string)',
+    ],
+    [
+      'a 201 whose fees are not an array (E10*)',
+      201,
+      { ...quote, fees: 'ADMIN' },
+      'returned a 201 that is not a CommissionQuote (fees: Invalid input: expected array, received string)',
+    ],
+    [
+      'a 201 with a bad fee entry (E22)',
+      201,
+      { ...quote, fees: [fees[0], { type: 'ADMIN', amount: 'thirty' }] },
+      'returned a 201 that is not a CommissionQuote (fees.1.amount: Invalid input: expected number, received string)',
     ],
     ['an unexpected status (E10)', 404, { code: 'NOT_FOUND' }, 'returned an unexpected status 404'],
     ['200 instead of 201 (E10)', 200, quote, 'returned an unexpected status 200'],

@@ -3,7 +3,11 @@ import { GENERATE_QUOTE_REQUEST_TIMEOUT_MS } from '../model'
 import { requestCommissionQuote } from './request-commission-quote'
 
 const request = { loanAmount: 250000, loanTermInMonths: 360, riskBand: 'MEDIUM' as const }
-const quote = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750 }
+const fees = [
+  { type: 'ESTABLISHMENT', amount: 120 },
+  { type: 'ADMIN', amount: 30 },
+]
+const quote = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750, fees }
 const GENERIC = "We couldn't generate a quote right now. Please try again."
 const GENERIC_FAIL = { status: 'fail', data: { message: GENERIC } }
 
@@ -62,9 +66,18 @@ describe('requestCommissionQuote', () => {
     expect(JSON.parse(init.body as string)).toEqual(request)
   })
 
-  it('returns the success response with the quote, without logging', async () => {
+  it('returns the success response with the quote and its fees, without logging (S4)', async () => {
     serverReplies(201, { status: 'success', data: quote })
     expect(await call()).toEqual({ status: 'success', data: quote })
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['no fees', []],
+    ['fees not available', null],
+  ])('passes a quote with %s through (S6, S9)', async (_label, value) => {
+    serverReplies(201, { status: 'success', data: { ...quote, fees: value } })
+    expect(await call()).toEqual({ status: 'success', data: { ...quote, fees: value } })
     expect(log).not.toHaveBeenCalled()
   })
 
@@ -101,6 +114,12 @@ describe('requestCommissionQuote', () => {
       'success without a valid quote',
       201,
       { status: 'success', data: { quoteId: 'Q-1' } },
+      '201 reply is not a valid { status, data }',
+    ],
+    [
+      'success with a quote whose fees break the schema (E17*)',
+      201,
+      { status: 'success', data: { ...quote, fees: [{ type: 'ADMIN', amount: 'thirty' }] } },
       '201 reply is not a valid { status, data }',
     ],
     [

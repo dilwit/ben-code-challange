@@ -10,10 +10,13 @@
         { "name": "server-error", "status": 500, "fixture": "server-error.json" },
         { "name": "service-unavailable", "status": 503, "fixture": "service-unavailable.json" },
         { "name": "invalid-quote", "status": 201, "fixture": "invalid-quote.json" },
+        { "name": "invalid-fees", "status": 201, "fixture": "invalid-fees.json" },
         { "name": "timeout", "behaviour": "timeout" },
         { "name": "connection-dropped", "behaviour": "drop" }
       ],
       "responses": [
+        { "when": { "loanAmount": 14 }, "status": 201, "fixture": "quote-no-fees.json" },
+        { "when": { "loanAmount": 15 }, "status": 201, "fixture": "quote-fees-unavailable.json" },
         { "when": { "riskBand": "LOW" }, "status": 201, "fixture": "quote-low.json" },
         { "when": { "riskBand": "MEDIUM" }, "status": 201, "fixture": "quote-medium.json" },
         { "when": { "riskBand": "HIGH" }, "status": 201, "fixture": "quote-high.json" }

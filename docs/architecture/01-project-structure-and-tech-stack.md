@@ -5,6 +5,7 @@
 This is the **base app** for staff tools on the lending platform. This doc covers the structure, tech stack and conventions that every feature follows. Each feature has its own design doc:
 
 - [02: Generate Commission Quote](02-commission-quote-feature.md)
+- [03: Fees on the Commission Quote](03-commission-quote-fees.md) (extends 02)
 
 The app runs locally only, with no Docker. Third-party APIs that aren't available yet are replaced by a bundled mock API.
 

@@ -4,7 +4,12 @@ import { render } from 'vitest-browser-react'
 import CommissionQuoteForm from './commission-quote-form'
 
 const GENERIC_ERROR = "We couldn't generate a quote right now. Please try again."
-const lowQuote = { quoteId: 'Q-LOW-0001', commissionRate: 0.01, totalCommission: 2500 }
+const lowQuote = {
+  quoteId: 'Q-LOW-0001',
+  commissionRate: 0.01,
+  totalCommission: 2500,
+  fees: [{ type: 'ESTABLISHMENT', amount: 120 }],
+}
 const highQuote = { quoteId: 'Q-HIGH-0001', commissionRate: 0.02, totalCommission: 5000 }
 
 async function renderForm() {
@@ -296,7 +301,7 @@ describe('CommissionQuoteForm', () => {
       await expect.element(screen.getByText('Q-HIGH-0001')).toBeVisible()
     })
 
-    it('clears the shown quote as soon as any value changes, so it never mismatches the form', async () => {
+    it('clears the shown quote and its fees as soon as any value changes, so it never mismatches the form (S3*)', async () => {
       vi.stubGlobal(
         'fetch',
         vi.fn(async () => reply(201, success(lowQuote))),
@@ -305,9 +310,11 @@ describe('CommissionQuoteForm', () => {
       await fillValid('LOW')
       await generate.click()
       await expect.element(screen.getByText('Q-LOW-0001')).toBeVisible()
+      await expect.element(screen.getByText('ESTABLISHMENT')).toBeVisible()
 
       await amount.fill('300000')
       await expect.element(screen.getByText('Q-LOW-0001')).not.toBeInTheDocument()
+      await expect.element(screen.getByText('ESTABLISHMENT')).not.toBeInTheDocument()
       await expect
         .element(screen.getByRole('region', { name: 'Commission quote' }))
         .not.toBeInTheDocument()

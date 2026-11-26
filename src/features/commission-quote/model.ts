@@ -55,12 +55,23 @@ export const commissionQuoteRequestSchema = z.object({
   riskBand: riskBandSchema,
 })
 
+// One fee on a quote (doc 03, section 2).
+export const feeSchema = z.object({
+  // Not an enum: new types must work without a code change (S5). Kept as sent, not trimmed.
+  type: z.string().refine((type) => type.trim() !== '', 'must not be blank'),
+  // Dollars.
+  amount: z.number().nonnegative(),
+})
+
 export const commissionQuoteSchema = z.object({
   quoteId: z.string().min(1),
   // A decimal rate, not a percentage: 0.015 means 1.5%.
   commissionRate: z.number().min(0).max(1),
   // Dollars.
   totalCommission: z.number().nonnegative(),
+  // In the API's order. [] = no fees (S6); null = fees not available (S9). A missing field
+  // becomes null, so the browser and the UI only ever see one "not available" value.
+  fees: z.array(feeSchema).nullable().default(null),
 })
 
 // Error body from the Commission Quote API. Logged on the server only, never sent to the browser.
@@ -71,5 +82,6 @@ export const commissionQuoteApiErrorSchema = z.object({
 
 export type RiskBand = z.infer<typeof riskBandSchema>
 export type CommissionQuoteRequest = z.infer<typeof commissionQuoteRequestSchema>
+export type Fee = z.infer<typeof feeSchema>
 export type CommissionQuote = z.infer<typeof commissionQuoteSchema>
 export type CommissionQuoteApiError = z.infer<typeof commissionQuoteApiErrorSchema>

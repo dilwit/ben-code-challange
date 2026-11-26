@@ -10,7 +10,11 @@ vi.mock('@/features/commission-quote/vendor/commission-quote-api-client', () => 
 const client = vi.mocked(postCommissionQuote)
 
 const valid = { loanAmount: 250000, loanTermInMonths: 360, riskBand: 'MEDIUM' }
-const quote = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750 }
+const fees = [
+  { type: 'ESTABLISHMENT', amount: 120 },
+  { type: 'ADMIN', amount: 30 },
+]
+const quote = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750, fees }
 const GENERIC = "We couldn't generate a quote right now. Please try again."
 
 function post(body: unknown) {
@@ -36,6 +40,14 @@ describe('POST /api/commission-quotes', () => {
     expect(response.status).toBe(201)
     expect(await response.json()).toEqual({ status: 'success', data: quote })
     expect(client).toHaveBeenCalledWith(valid)
+  })
+
+  it('returns the fees unchanged, including null when they are not available (S4, S9)', async () => {
+    client.mockResolvedValueOnce(quote)
+    expect((await (await post(valid)).json()).data.fees).toEqual(fees)
+
+    client.mockResolvedValueOnce({ ...quote, fees: null })
+    expect((await (await post(valid)).json()).data.fees).toBeNull()
   })
 
   it('passes only the contract fields to the client', async () => {

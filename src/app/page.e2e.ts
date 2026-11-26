@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 // Every other scenario is covered by unit and browser tests. The mock fails about 1 in 5
 // requests at random, so Playwright retries this test (playwright.config.ts).
 
-test('generates a quote and shows it (S1)', async ({ page }) => {
+test('generates a quote and shows it with its fees (S1*, S4)', async ({ page }) => {
   await page.goto('/')
 
   await page.getByLabel('Loan amount ($)').fill('250000')
@@ -16,4 +16,8 @@ test('generates a quote and shows it (S1)', async ({ page }) => {
   await expect(result).toContainText('Q-MED-0001')
   await expect(result).toContainText('1.50%')
   await expect(result).toContainText('$3,750.00')
+
+  await expect(result.getByRole('heading', { name: 'Fees' })).toBeVisible()
+  await expect(result).toContainText('ESTABLISHMENT$120.00')
+  await expect(result).toContainText('ADMIN$30.00')
 })

@@ -1,4 +1,5 @@
 import 'server-only'
+import type { z } from 'zod'
 import { parseJson } from '@/shared/lib/parse-json'
 import {
   commissionQuoteApiErrorSchema,
@@ -11,7 +12,7 @@ import {
   type CommissionQuoteApiConfig,
 } from './commission-quote-api-config'
 
-// Calls the third-party Commission Quote API (doc 02, section 5). Server-only: it sends the API
+// Calls the third-party Commission Quote API (doc 02, section 5; fees: doc 03). Server-only: it sends the API
 // key. It never throws.
 
 /**
@@ -53,8 +54,14 @@ export async function postCommissionQuote(
 
   if (status === 201) {
     const quote = commissionQuoteSchema.safeParse(body)
-    if (quote.success) return quote.data
-    return unavailable('returned a 201 that is not a CommissionQuote') // E10
+    if (!quote.success) {
+      return unavailable(`returned a 201 that is not a CommissionQuote (${issues(quote.error)})`) // E10, E22
+    }
+    // S9: still a quote, but a missing or null `fees` may be a vendor problem, so say so.
+    if (quote.data.fees === null) {
+      console.warn('[commission-quote] Commission Quote API returned a quote without fees')
+    }
+    return quote.data
   }
   if (status === 401) return unavailable(`rejected the API key (401 ${apiError(body)})`) // E8
   if (status === 422) return unavailable(`rejected the request (422 ${apiError(body)})`) // E7
@@ -72,6 +79,16 @@ function unavailable(reason: string): null {
 function apiError(body: unknown): string {
   const parsed = commissionQuoteApiErrorSchema.safeParse(body)
   return parsed.success ? `${parsed.data.code}: ${parsed.data.message}` : 'no error body'
+}
+
+/**
+ * Where the body broke the schema, e.g. `fees.1.amount: Invalid input: expected number, received
+ * string`. Zod's messages name types, never values, so nothing the vendor sent is logged.
+ */
+function issues(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => `${issue.path.length ? issue.path.join('.') : 'body'}: ${issue.message}`)
+    .join('; ')
 }
 
 function describe(error: unknown): string {

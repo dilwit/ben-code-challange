@@ -81,10 +81,69 @@ describe('CommissionQuoteRequest', () => {
 })
 
 describe('CommissionQuote', () => {
-  const quote = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750 }
+  const fees = [
+    { type: 'ESTABLISHMENT', amount: 120 },
+    { type: 'ADMIN', amount: 30 },
+  ]
+  const quote = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750, fees }
 
-  it('accepts a valid quote', () => {
+  it('accepts a valid quote, keeping the fees in order (S4)', () => {
     expect(commissionQuoteSchema.parse(quote)).toEqual(quote)
+  })
+
+  it('accepts an unknown fee type and keeps it exactly as sent (S5)', () => {
+    const body = {
+      ...quote,
+      fees: [
+        { type: 'BROKER_REVIEW', amount: 10 },
+        { type: ' admin ', amount: 5 },
+      ],
+    }
+    expect(commissionQuoteSchema.parse(body).fees).toEqual(body.fees)
+  })
+
+  it('accepts no fees, a zero amount and duplicate types (S6, S8)', () => {
+    expect(commissionQuoteSchema.parse({ ...quote, fees: [] }).fees).toEqual([])
+    const duplicates = [
+      { type: 'ADMIN', amount: 0 },
+      { type: 'ADMIN', amount: 30 },
+    ]
+    expect(commissionQuoteSchema.parse({ ...quote, fees: duplicates }).fees).toEqual(duplicates)
+  })
+
+  it('turns missing and null fees into null: not available (S9)', () => {
+    const withoutFees = { quoteId: 'Q-MED-0001', commissionRate: 0.015, totalCommission: 3750 }
+    expect(commissionQuoteSchema.parse(withoutFees).fees).toBeNull()
+    expect(commissionQuoteSchema.parse({ ...quote, fees: null }).fees).toBeNull()
+  })
+
+  it('drops unknown fields on the quote and on a fee (S7)', () => {
+    const body = {
+      ...quote,
+      currency: 'AUD',
+      fees: [{ type: 'ADMIN', amount: 30, gst: 3 }],
+    }
+    expect(commissionQuoteSchema.parse(body)).toEqual({
+      ...quote,
+      fees: [{ type: 'ADMIN', amount: 30 }],
+    })
+  })
+
+  it.each([
+    ['fees as a string', 'ADMIN'],
+    ['fees as a number', 30],
+    ['fees as an object', { type: 'ADMIN', amount: 30 }],
+    ['an entry that is not an object', ['ADMIN']],
+    ['a missing type', [{ amount: 30 }]],
+    ['a type that is not a string', [{ type: 1, amount: 30 }]],
+    ['an empty type', [{ type: '', amount: 30 }]],
+    ['a blank type', [{ type: '   ', amount: 30 }]],
+    ['a missing amount', [{ type: 'ADMIN' }]],
+    ['an amount as a string', [{ type: 'ADMIN', amount: 'thirty' }]],
+    ['a negative amount', [{ type: 'ADMIN', amount: -1 }]],
+    ['one bad entry among good ones', [...fees, { type: 'ADMIN', amount: '30' }]],
+  ])('rejects %s (E10*, E22)', (_label, value) => {
+    expect(commissionQuoteSchema.safeParse({ ...quote, fees: value }).success).toBe(false)
   })
 
   it.each([
